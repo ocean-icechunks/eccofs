@@ -1,5 +1,5 @@
 # dependencies of build_avg.py and build_avg_best.py
-virtualizarr @ git+https://github.com/rsignell/VirtualiZarr@subchunk-first-nontrivial-axis
+virtualizarr>=2.9.0
 rolodex @ git+https://github.com/dcherian/rolodex
 icechunk
 xarray

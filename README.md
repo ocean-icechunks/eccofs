@@ -190,10 +190,10 @@ given its scalars and CF attributes, by four scripts in [`scripts/`](scripts):
    services can find the axes. It changes attributes only, in one commit; safe to repeat.
 
 The two chunkings are built by running the same scripts twice, with `--no-subchunk --prefix <name>-nosub` for the
-whole-column pair. Per-level references need a
-[fork of VirtualiZarr](https://github.com/rsignell/VirtualiZarr/tree/subchunk-first-nontrivial-axis)
-that splits a chunk along its first non-trivial axis (here, the vertical); `scripts/requirements.txt` installs it.
-The scripts also build by hand the one level of the 51-level `s_w` variables that the fork leaves in a trailing
+whole-column pair. Per-level references need VirtualiZarr 2.9.0 or later, which can split a chunk along its first
+non-trivial axis (here, the vertical; added in
+[zarr-developers/VirtualiZarr#1168](https://github.com/zarr-developers/VirtualiZarr/pull/1168)).
+The scripts also build by hand the one level of the 51-level `s_w` variables that VirtualiZarr leaves in a trailing
 partial chunk. The stores were checked against the source files by comparing values read through the store with
 values read directly.
 
