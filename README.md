@@ -13,6 +13,8 @@ open in about a second as one lazy `xarray` datacube.
 | **`avg` best estimate** — one continuous time series | `https://data.source.coop/ocean-icechunks/noaa-eccofs/eccofs-avg-best` | `time` is the valid time (daily, 12:00 UTC): the analysis for the past, then the latest forecast. **Start here.** |
 | **`avg` forecast runs (FMRC)** — every run kept | `https://data.source.coop/ocean-icechunks/noaa-eccofs/eccofs-avg-fmrc` | `time` is the run reference time and `step` the lead day 0–7, so valid times overlap between runs. |
 | **Whole-column variants** — `eccofs-avg-best-nosub`, `eccofs-avg-fmrc-nosub` | `https://data.source.coop/ocean-icechunks/noaa-eccofs/<name>` | The same two datasets with NOAA's chunking kept (all 50 levels of a tile in one chunk): faster for vertical profiles and sections, slower for maps. |
+| **`qck` best estimate** — 3-hourly surface and 2, 50, 100 m fields | `https://data.source.coop/ocean-icechunks/noaa-eccofs/eccofs-qck-best` | `time` is the valid time, every 3 hours. Snapshots, not means, so tides are resolved. See [Quick-save stores](#quick-save-qck-stores). |
+| **`qck` forecast runs (FMRC)** | `https://data.source.coop/ocean-icechunks/noaa-eccofs/eccofs-qck-fmrc` | `time` is the run reference time and `step` the lead, 0 to 192 hours. |
 
 All stores are **virtual**: each holds only Zarr metadata and byte-range references to the NetCDF files in
 NOAA's public bucket `s3://noaa-nos-eccofs-pds` (us-east-1). Nothing is copied, and all are kept up to date
@@ -165,6 +167,23 @@ Measured reads from a laptop (2026-11-23, anonymous, from NOAA's us-east-1 bucke
 Opening the store and reading the coordinates costs about the same on both (a few seconds). The ratios matter more
 than the absolute times, which depend on your network path to the bucket.
 
+## Quick-save (`qck`) stores
+
+The `qck/` files hold 3-hourly snapshots of sea level, depth-averaged currents, and currents, temperature and
+salinity at the surface and at 2, 50 and 100 m (`z_slice`). Currents are already rotated to east and north at the
+rho points, so only the rho-point grid fields are kept.
+
+- **Best estimate** (`eccofs-qck-best`): each time comes from the newest run whose lead is more than 24 h, the
+  same rule as for `avg`. Past times therefore have leads of 27 to 48 h, from the middle day of the 3-day analysis,
+  except where runs are missing. The `reference_time` and `step` coordinates give the run and lead of every time,
+  so `ds.isel(time=(ds.step <= np.timedelta64(72, "h")).values)` keeps only analysis times.
+- **Chunks** are one time, one depth and 39 full grid rows (39 x 1667, 260 kB). The source is uncompressed
+  NetCDF-3 with no chunks of its own, and only whole rows are contiguous, so a chunk always spans the full width.
+- **Sources:** one file per run until 2026-07-25 and eight per run from 2026-07-27. The `_fwd` files of
+  2026-06-08 to 06-14 repeat part of the same runs and are not used.
+
+`scripts/build_qck.py` builds and updates both stores, and the workflow **Update ECCOFS qck stores** runs it daily.
+
 ## How the stores are built
 
 The stores are made from NOAA's NetCDF files without copying them. Each of the four is built in two steps and then
@@ -227,7 +246,7 @@ Three workflows are run by hand, from the Actions tab:
   and is kept for the record.
 
 A fourth, **Publish README to Source Cooperative**, copies this README to the repository's Source Cooperative
-page whenever it changes on `main`. The `his/` product and the other prefixes of the bucket (`qck`, `sta`, `frc`,
+page whenever it changes on `main`. The `his/` product and the other prefixes of the bucket (`sta`, `frc`,
 `obs`, `riv`) are not included yet.
 
 ## Files in this repository
@@ -236,6 +255,7 @@ page whenever it changes on `main`. The `his/` product and the other prefixes of
 |---|---|
 | `scripts/build_avg.py` | builds and extends the forecast-run store: one reference time per run, per-level or whole-column chunks |
 | `scripts/build_avg_best.py` | builds and incrementally updates the best-estimate store |
+| `scripts/build_qck.py` | builds and updates the two quick-save (`qck`) stores |
 | `scripts/add_scalars.py` | writes the dropped scalar model parameters into a store |
 | `scripts/add_cf_attrs.py` | sets CF standard names and units on the 2-D lon/lat coordinates (and `time` in the best-estimate stores) |
 | `.github/workflows/` | the daily updates and the one-off builds, scalar restore, migration and README publishing described above |
